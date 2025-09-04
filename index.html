@@ -1,0 +1,402 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Relatório de Vendas – até 5 produtos (corrigida)</title>
+  <style>
+    :root{
+      --bg: #0b1e3e;        /* azul escuro de fundo */
+      --panel: #0f2f6dee;   /* painel azul translúcido */
+      --muted: #93c5fd;     /* azul-300 */
+      --text: #eaf2ff;      /* quase branco azulado */
+      --accent: #38bdf8;    /* sky-400 */
+      --accent-2: #60a5fa;  /* blue-400 */
+      --ok: #16a34a;        /* green-600 */
+      --warn: #f59e0b;      /* amber-500 */
+      --err: #ef4444;       /* red-500 */
+      --border: #1e3a8a;    /* blue-800 */
+    }
+    *{ box-sizing:border-box }
+    body{
+      margin:0; font-family: system-ui, -apple-system, Segoe UI, Roboto, Ubuntu, Cantarell, Noto Sans, "Helvetica Neue", Arial, "Apple Color Emoji", "Segoe UI Emoji";
+      color:var(--text);
+      background:
+        radial-gradient(1200px 600px at 10% -20%, #38bdf844, transparent 60%),
+        radial-gradient(900px 500px at 110% 10%, #60a5fa44, transparent 60%),
+        var(--bg);
+      min-height:100vh; line-height:1.35;
+    }
+    header{
+      padding:28px 20px; text-align:center; position:sticky; top:0; z-index:5;
+      background:linear-gradient(180deg, #0b1e3ecc, #0b1e3e88 65%, transparent);
+      backdrop-filter: blur(8px);
+      border-bottom:1px solid var(--border);
+    }
+    h1{margin:0;font-size:clamp(1.2rem,1.5vw+1rem,2rem); font-weight:800; letter-spacing:.3px}
+    header p{margin:6px auto 0; color:var(--muted)}
+
+    .wrap{ max-width:1200px; margin:24px auto; padding:0 16px; display:grid; gap:18px; grid-template-columns: 1.15fr .85fr }
+    @media (max-width: 980px){ .wrap{ grid-template-columns:1fr } }
+
+    .card{
+      background:var(--panel); border:1px solid rgba(30,58,138,.6); border-radius:16px; box-shadow: 0 10px 30px #0006;
+    }
+    .card h2{ margin:0; padding:18px 20px; border-bottom:1px solid rgba(30,58,138,.4); font-size:1.1rem; letter-spacing:.2px }
+    .card .body{ padding:18px 20px }
+
+    .toolbar{ display:flex; gap:10px; flex-wrap:wrap; align-items:center }
+    .toolbar .spacer{ flex:1 }
+    button{
+      appearance:none; border:1px solid rgba(30,58,138,.55); background:#0b2f6d; color:var(--text);
+      padding:10px 14px; border-radius:12px; font-weight:600; cursor:pointer; transition: .2s ease;
+    }
+    button:hover{ transform: translateY(-1px); box-shadow:0 8px 26px #0005; }
+    button.accent{ background:linear-gradient(90deg,var(--accent),var(--accent-2)); color:#041025; border:0 }
+    button.ghost{ background:transparent }
+
+    table{ width:100%; border-collapse:collapse; margin-top:12px; font-size:.98rem }
+    thead th{ text-align:left; color:var(--muted); font-weight:600; padding:10px 12px; border-bottom:1px dashed rgba(30,58,138,.45) }
+    tbody td{ padding:8px 10px; border-bottom:1px dotted rgba(30,58,138,.35) }
+    tfoot td{ padding:10px 12px }
+    td.num, th.num{ text-align:right }
+
+    input[type="text"], input[type="number"], input[type="search"]{
+      width:100%; background:#0a2559; color:var(--text); border:1px solid rgba(30,58,138,.55); border-radius:10px; padding:10px 12px;
+    }
+    input::placeholder{ color:#bfdbfe }
+    .mini{ width:98px }
+
+    .hint{ color:var(--muted); font-size:.92rem; margin-top:8px }
+
+    .badge{ display:inline-flex; align-items:center; gap:6px; padding:6px 10px; border-radius:999px; font-weight:700; font-size:.88rem; border:1px solid rgba(30,58,138,.55); background:#0a2559 }
+    .badge.ok{ color:#d1fae5; background:#052e17; border-color:#0a3f1f }
+    .badge.warn{ color:#fff7ed; background:#3a2403; border-color:#4b2f05 }
+    .badge.err{ color:#fee2e2; background:#3b0d0d; border-color:#4c0f0f }
+
+    .grid2{ display:grid; grid-template-columns:1fr 1fr; gap:12px }
+    @media (max-width:680px){ .grid2{ grid-template-columns:1fr } }
+
+    .report-block{ white-space:pre-wrap; background:#0a2559; border:1px solid rgba(30,58,138,.55); padding:14px; border-radius:12px; min-height:180px }
+    .muted{ color:var(--muted) }
+    .totals{ display:grid; gap:10px; grid-template-columns: repeat(2, minmax(0,1fr)); margin-top:14px }
+    .totals .kpi{ background:#0a2559; border:1px solid rgba(30,58,138,.55); border-radius:12px; padding:12px 14px }
+    .kpi .label{ color:var(--muted); font-size:.86rem }
+    .kpi .value{ font-size:1.05rem; font-weight:800; letter-spacing:.3px; margin-top:6px }
+
+    .foot{ padding:12px 20px; border-top:1px solid rgba(30,58,138,.45); display:flex; gap:10px; flex-wrap:wrap }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Calculadora de Vendas (até 5 produtos) + Relatório detalhado</h1>
+    <p>Informe produto, quantidade, <strong>custo unitário</strong> (gasto) e <strong>preço unitário</strong> (venda). Gere o relatório com lucros e margens.</p>
+  </header>
+
+  <div class="wrap">
+    <!-- COLUNA ESQUERDA: FORM & TABELA -->
+    <section class="card" aria-label="Entrada de dados">
+      <h2>Itens da venda</h2>
+      <div class="body">
+        <div class="toolbar">
+          <button id="addRowBtn">+ Adicionar produto</button>
+          <button id="resetBtn" class="ghost">Limpar tudo</button>
+          <span class="spacer"></span>
+          <button id="calcBtn" class="accent">Calcular & Gerar Relatório</button>
+        </div>
+
+        <table aria-describedby="hint">
+          <thead>
+            <tr>
+              <th style="width:44px">#</th>
+              <th>Produto</th>
+              <th class="num" style="width:130px">Qtd.</th>
+              <th class="num" style="width:170px">Custo unit. (R$)</th>
+              <th class="num" style="width:170px">Preço unit. (R$)</th>
+              <th style="width:48px"></th>
+            </tr>
+          </thead>
+          <tbody id="rows"></tbody>
+        </table>
+        <div id="hint" class="hint">Dica: aceite vírgula ou ponto nos valores (ex.: 12,50 ou 12.50). Máximo de 5 produtos.</div>
+      </div>
+      <div class="foot">
+        <span id="limitBadge" class="badge">0/5 produtos</span>
+        <span id="statusBadge" class="badge"></span>
+      </div>
+    </section>
+
+    <!-- COLUNA DIREITA: RELATÓRIO -->
+    <aside class="card" aria-label="Relatório de resultados">
+      <h2>Relatório de resultados</h2>
+      <div class="body">
+        <div class="grid2">
+          <div class="kpi"><div class="label">Receita bruta</div><div class="value" id="kpiReceita">R$ 0,00</div></div>
+          <div class="kpi"><div class="label">Custo total</div><div class="value" id="kpiCusto">R$ 0,00</div></div>
+          <div class="kpi"><div class="label">Lucro total</div><div class="value" id="kpiLucro">R$ 0,00</div></div>
+          <div class="kpi"><div class="label">Margem global</div><div class="value" id="kpiMargem">0,00%</div></div>
+        </div>
+
+        <h3 style="margin:18px 0 8px; font-size:1rem">Resumo por produto</h3>
+        <table id="tableResumo">
+          <thead>
+            <tr>
+              <th>Produto</th>
+              <th class="num">Receita</th>
+              <th class="num">Custo</th>
+              <th class="num">Lucro</th>
+              <th class="num">Margem</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+
+        <h3 style="margin:18px 0 8px; font-size:1rem">Relatório detalhado</h3>
+        <div id="report" class="report-block" aria-live="polite" aria-atomic="true">Preencha os itens e clique em <em>Calcular &amp; Gerar Relatório</em>.</div>
+
+        <div class="hint" style="margin-top:10px">Você pode copiar, baixar CSV ou imprimir/salvar em PDF.</div>
+        <div class="toolbar" style="margin-top:12px">
+          <button id="copyBtn">Copiar relatório</button>
+          <button id="csvBtn">Baixar CSV</button>
+          <button id="printBtn" class="ghost">Imprimir / Salvar PDF</button>
+        </div>
+      </div>
+    </aside>
+  </div>
+
+  <script>
+    // ====== Utilidades ======
+    const brl = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
+    const pct = new Intl.NumberFormat('pt-BR', { style: 'percent', minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+    function parseMoney(v){
+      if (v === undefined || v === null) return NaN;
+      let s = String(v).trim();
+      if (!s) return NaN;
+      s = s.replace(/[R$\s]/g, '');
+      if (s.includes(',') && s.includes('.')){
+        s = s.replace(/\./g, '').replace(',', '.');
+      } else if (s.includes(',')){
+        s = s.replace(',', '.');
+      }
+      const n = Number(s);
+      return Number.isFinite(n) ? n : NaN;
+    }
+
+    function toPct(n){
+      if (!Number.isFinite(n)) return '—';
+      return pct.format(n);
+    }
+
+    function todayStr(){
+      return new Date().toLocaleString('pt-BR', { dateStyle: 'medium', timeStyle: 'short' });
+    }
+
+    // ====== Tabela dinâmica (até 5 linhas) ======
+    const MAX = 5;
+    let rowCount = 0;
+    const rowsEl = document.getElementById('rows');
+    const limitBadge = document.getElementById('limitBadge');
+    const statusBadge = document.getElementById('statusBadge');
+
+    function updateLimitBadge(){
+      limitBadge.textContent = `${rowCount}/${MAX} produtos`;
+      if (rowCount >= MAX){ limitBadge.className = 'badge warn'; }
+      else { limitBadge.className = 'badge'; }
+    }
+
+    function showStatus(text, kind=''){
+      statusBadge.textContent = text || '';
+      statusBadge.className = 'badge' + (kind ? ' ' + kind : '');
+    }
+
+    function addRow(prefill={}){
+      if (rowCount >= MAX){ showStatus('Limite de 5 atingido', 'warn'); return; }
+      rowCount++;
+      updateLimitBadge();
+
+      const tr = document.createElement('tr');
+      tr.innerHTML = `
+        <td><span class="muted">${rowCount}</span></td>
+        <td><input type="text" placeholder="Ex.: Sabonete 500ml" value="${prefill.nome||''}"></td>
+        <td class="num"><input type="number" min="0" step="1" class="mini" placeholder="0" value="${prefill.qtd??''}"></td>
+        <td class="num"><input type="text" class="mini" placeholder="0,00" value="${prefill.custo??''}"></td>
+        <td class="num"><input type="text" class="mini" placeholder="0,00" value="${prefill.preco??''}"></td>
+        <td><button title="Remover" aria-label="Remover produto">✕</button></td>`;
+
+      const removeBtn = tr.querySelector('button');
+      removeBtn.addEventListener('click', () => { tr.remove(); rowCount--; reindex(); updateLimitBadge(); });
+
+      rowsEl.appendChild(tr);
+    }
+
+    function reindex(){
+      [...rowsEl.querySelectorAll('tr')].forEach((tr, i)=>{
+        const td = tr.firstElementChild; if (td) td.innerHTML = `<span class="muted">${i+1}</span>`;
+      });
+    }
+
+    document.getElementById('addRowBtn').addEventListener('click', () => addRow());
+    document.getElementById('resetBtn').addEventListener('click', () => { rowsEl.innerHTML=''; rowCount=0; updateLimitBadge(); clearOutputs(); showStatus('Campos limpos'); });
+
+    // Inicia com 1 linha para facilitar
+    addRow();
+
+    // ====== Cálculo e relatório ======
+    const kpiReceita = document.getElementById('kpiReceita');
+    const kpiCusto   = document.getElementById('kpiCusto');
+    const kpiLucro   = document.getElementById('kpiLucro');
+    const kpiMargem  = document.getElementById('kpiMargem');
+    const reportEl   = document.getElementById('report');
+    const tableResumoBody = document.querySelector('#tableResumo tbody');
+
+    function clearOutputs(){
+      kpiReceita.textContent = brl.format(0);
+      kpiCusto.textContent   = brl.format(0);
+      kpiLucro.textContent   = brl.format(0);
+      kpiMargem.textContent  = '0,00%';
+      tableResumoBody.innerHTML='';
+      reportEl.textContent = 'Preencha os itens e clique em Calcular & Gerar Relatório.';
+    }
+
+    function gatherRows(){
+      const items = [];
+      [...rowsEl.querySelectorAll('tr')].forEach(tr => {
+        // CORREÇÃO: pegar os inputs na ordem correta (nome, qtd, custo, preço)
+        const [nomeEl, qtdEl, custoEl, precoEl] = tr.querySelectorAll('input');
+        const nome = (nomeEl?.value||'').trim();
+        const qtd  = Number(qtdEl?.value||'');
+        const custo = parseMoney(custoEl?.value||'');
+        const preco = parseMoney(precoEl?.value||'');
+
+        const anyFilled = nome || Number.isFinite(qtd) || Number.isFinite(custo) || Number.isFinite(preco);
+        if (!anyFilled) return; // pula linha vazia
+
+        const ok = nome && Number.isFinite(qtd) && qtd>0 && Number.isFinite(custo) && custo>=0 && Number.isFinite(preco) && preco>=0;
+        items.push({ nome, qtd, custo, preco, ok });
+
+        // feedback visual de erro
+        [nomeEl, qtdEl, custoEl, precoEl].forEach(inp=>{ if (inp) inp.style.outline = '' });
+        if (!ok){
+          if (!nome && nomeEl)  nomeEl.style.outline  = '2px solid var(--err)';
+          if (!(qtd>0) && qtdEl)   qtdEl.style.outline   = '2px solid var(--err)';
+          if (!(custo>=0) && custoEl) custoEl.style.outline = '2px solid var(--err)';
+          if (!(preco>=0) && precoEl) precoEl.style.outline = '2px solid var(--err)';
+        }
+      });
+      return items;
+    }
+
+    function calc(){
+      const items = gatherRows();
+      if (!items.length){ showStatus('Adicione ao menos 1 produto com dados válidos', 'warn'); clearOutputs(); return; }
+
+      let receitaTotal = 0, custoTotal = 0, lucroTotal = 0, qtdTotal = 0;
+      const linhasResumo = [];
+
+      items.forEach(it => {
+        if (!it.ok) return; // ignora linhas inválidas na soma
+        const receita = it.qtd * it.preco;
+        const custo   = it.qtd * it.custo;
+        const lucro   = receita - custo;
+        const margem  = receita>0 ? (lucro/receita) : NaN;
+        receitaTotal += receita; custoTotal += custo; lucroTotal += lucro; qtdTotal += it.qtd;
+        linhasResumo.push({ ...it, receita, custo, lucro, margem });
+      });
+
+      const margemGeral = receitaTotal>0 ? (lucroTotal/receitaTotal) : 0;
+
+      // KPIs
+      kpiReceita.textContent = brl.format(receitaTotal);
+      kpiCusto.textContent   = brl.format(custoTotal);
+      kpiLucro.textContent   = brl.format(lucroTotal);
+      kpiMargem.textContent  = toPct(margemGeral);
+
+      // Tabela resumo
+      tableResumoBody.innerHTML = linhasResumo.map(r => `
+        <tr>
+          <td>${escapeHtml(r.nome)}</td>
+          <td class="num">${brl.format(r.receita)}</td>
+          <td class="num">${brl.format(r.custo)}</td>
+          <td class="num" style="color:${r.lucro>=0?'#22c55e':'#f87171'}">${brl.format(r.lucro)}</td>
+          <td class="num">${toPct(r.margem)}</td>
+        </tr>`).join('');
+
+      // Relatório textual
+      const linhas = [];
+      linhas.push(`RELATÓRIO DE VENDAS — ${todayStr()}`);
+      linhas.push('');
+      linhas.push('Resumo por produto:');
+      linhasResumo.forEach((r,i)=>{
+        const status = r.lucro<0 ? 'PREJUÍZO' : (r.margem<0.15 ? 'Lucro baixo' : (r.margem<0.3 ? 'Lucro moderado' : 'Lucro saudável'));
+        const alerta = r.preco < r.custo ? ' (⚠ preço de venda abaixo do custo!)' : '';
+        linhas.push(` ${i+1}. ${r.nome}: qtd ${r.qtd} • receita ${brl.format(r.receita)} • custo ${brl.format(r.custo)} • lucro ${brl.format(r.lucro)} • margem ${toPct(r.margem)} — ${status}${alerta}`);
+      });
+      linhas.push('');
+      linhas.push('Totais:');
+      linhas.push(` • Quantidade total vendida: ${qtdTotal}`);
+      linhas.push(` • Receita bruta total: ${brl.format(receitaTotal)}`);
+      linhas.push(` • Custo total: ${brl.format(custoTotal)}`);
+      linhas.push(` • Lucro total: ${brl.format(lucroTotal)}`);
+      linhas.push(` • Margem global: ${toPct(margemGeral)}`);
+      if (qtdTotal>0) linhas.push(` • Ticket médio por unidade: ${brl.format(receitaTotal / qtdTotal)}`);
+      if (receitaTotal>0) linhas.push(` • Markup global (preço/custo): ${((receitaTotal / Math.max(custoTotal,1)) ).toFixed(2)}x`);
+
+      if (linhasResumo.some(r => r.preco < r.custo)){
+        linhas.push('');
+        linhas.push('Observação: Há item(s) com preço abaixo do custo. Avalie reajuste de preço, negociação com fornecedor ou criação de combos.');
+      }
+
+      reportEl.textContent = linhas.join('\n');
+      showStatus('Relatório gerado com sucesso ✅', 'ok');
+
+      // armazena último resultado para CSV
+      lastResult = { linhasResumo, receitaTotal, custoTotal, lucroTotal, margemGeral, qtdTotal };
+    }
+
+    document.getElementById('calcBtn').addEventListener('click', calc);
+
+    // Enter também calcula
+    document.addEventListener('keydown', (e)=>{
+      if (e.key === 'Enter') calc();
+    });
+
+    // ====== CSV / Copiar / Imprimir ======
+    let lastResult = null;
+
+    function downloadCSV(){
+      if (!lastResult){ showStatus('Gere o relatório antes de baixar CSV', 'warn'); return; }
+      const { linhasResumo, receitaTotal, custoTotal, lucroTotal, margemGeral, qtdTotal } = lastResult;
+      const head = ['Produto','Quantidade','Custo unitário','Preço unitário','Receita','Custo','Lucro','Margem %'];
+      const rows = linhasResumo.map(r => [r.nome, r.qtd, r.custo, r.preco, r.receita, r.custo, r.lucro, (r.margem*100)]);
+      rows.push([]);
+      rows.push(['TOTAL', qtdTotal, '', '', receitaTotal, custoTotal, lucroTotal, (margemGeral*100)]);
+
+      const csv = [head.join(';')].concat(rows.map(arr => arr.map(v => typeof v==='number' ? String(v).replace('.', ',') : '"'+String(v).replaceAll('"','""')+'"').join(';'))).join('\n');
+      const blob = new Blob([csv], {type:'text/csv;charset=utf-8;'});
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `relatorio_vendas_${new Date().toISOString().slice(0,19).replace(/[:T]/g,'-')}.csv`;
+      document.body.appendChild(a); a.click(); a.remove();
+    }
+
+    function copyReport(){
+      const text = reportEl.textContent || '';
+      if (!text.trim()){ showStatus('Nada para copiar', 'warn'); return; }
+      navigator.clipboard.writeText(text).then(()=> showStatus('Relatório copiado ✂️', 'ok'))
+        .catch(()=> showStatus('Falha ao copiar', 'err'));
+    }
+
+    function printReport(){ window.print(); }
+
+    document.getElementById('csvBtn').addEventListener('click', downloadCSV);
+    document.getElementById('copyBtn').addEventListener('click', copyReport);
+    document.getElementById('printBtn').addEventListener('click', printReport);
+
+    // ====== Helpers ======
+    function escapeHtml(s){
+      return String(s).replace(/[&<>\"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;'}[c]));
+    }
+  </script>
+</body>
+</html>
